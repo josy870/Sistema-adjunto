@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Generador de Documentos – MPSR Juliaca</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
+<style>
+  :root{
+    --ink:#15201c; --paper:#fff; --app-bg:#e9edf0; --panel:#fff;
+    --line:#d3dade; --muted:#5d6b72; --teal:#0d7a6f; --teal-dark:#0a5d54;
+    --teal-soft:#e3f1ee; --danger:#b4452f;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--app-bg);color:var(--ink);min-height:100vh;}
+
+  /* Barra superior */
+  .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:11px 20px;background:var(--teal);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.12);}
+  .topbar h1{font-size:15px;font-weight:700;margin:0;line-height:1.2;}
+  .topbar h1 small{display:block;font-weight:500;font-size:11px;opacity:.85;letter-spacing:.4px;text-transform:uppercase;}
+  .topbar .spacer{flex:1;}
+  .btn{font:inherit;font-weight:600;font-size:13px;border:none;border-radius:8px;padding:9px 16px;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:transform .05s,background .15s,box-shadow .15s;}
+  .btn:active{transform:translateY(1px);}
+  .btn-print{background:#fff;color:var(--teal-dark);}
+  .btn-print:hover{box-shadow:0 0 0 3px rgba(255,255,255,.35);}
+  .btn-pdf{background:var(--teal-dark);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);}
+  .btn-pdf:hover{background:#084c45;}
+  .btn-ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5);}
+  .btn-ghost:hover{background:rgba(255,255,255,.12);}
+
+  .layout{display:grid;grid-template-columns:minmax(350px,450px) 1fr;}
+  .form-pane{padding:18px 20px 70px;border-right:1px solid var(--line);background:var(--panel);max-height:calc(100vh - 55px);overflow-y:auto;position:sticky;top:55px;}
+  .preview-pane{padding:28px;overflow-x:auto;background:var(--app-bg);background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:22px 22px;}
+
+  /* Selector de tipo de documento */
+  .doctype{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:20px;}
+  .dt{font:inherit;font-size:12px;font-weight:600;padding:10px 4px;border:1px solid var(--line);border-radius:9px;background:#fcfdfd;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;transition:.15s;}
+  .dt .ic{font-size:18px;line-height:1;}
+  .dt:hover{border-color:var(--teal);color:var(--teal-dark);}
+  .dt.active{background:var(--teal);border-color:var(--teal);color:#fff;box-shadow:0 3px 10px rgba(13,122,111,.3);}
+
+  /* Formulario */
+  .group{margin-bottom:20px;}
+  .group.hidden{display:none;}
+  .group > .glabel{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--teal-dark);display:flex;align-items:center;gap:8px;margin-bottom:11px;}
+  .group > .glabel::after{content:"";flex:1;height:1px;background:var(--line);}
+  .field{margin-bottom:11px;}
+  .field.hidden{display:none;}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;}
+  .field input,.field textarea,.field select{width:100%;font:inherit;font-size:13px;color:var(--ink);padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fcfdfd;transition:border-color .15s,box-shadow .15s;}
+  .field textarea{resize:vertical;min-height:54px;line-height:1.4;}
+  .field input:focus,.field textarea:focus,.field select:focus{outline:none;border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft);}
+  .hint{font-size:11px;color:var(--muted);margin-top:4px;line-height:1.35;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;}
+  .seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;}
+  .seg input{display:none;}
+  .seg label{flex:1;text-align:center;margin:0;padding:8px 6px;font-size:12px;font-weight:600;cursor:pointer;color:var(--muted);background:#fcfdfd;transition:.15s;}
+  .seg input:checked + label{background:var(--teal);color:#fff;}
+
+  .filebox{border:1.5px dashed var(--line);border-radius:8px;padding:11px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;background:#fcfdfd;display:block;}
+  .filebox:hover{border-color:var(--teal);color:var(--teal-dark);}
+  .filebox input{display:none;}
+  .filebox.has-img{border-style:solid;border-color:var(--teal);color:var(--teal-dark);}
+  .mini-actions{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;}
+  .btn-mini{font:inherit;font-size:12px;font-weight:600;padding:6px 11px;border-radius:7px;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--muted);}
+  .btn-mini:hover{border-color:var(--teal);color:var(--teal-dark);}
+  .btn-mini.danger:hover{border-color:var(--danger);color:var(--danger);}
+  .saved-tag{font-size:11px;color:var(--teal);font-weight:600;display:none;align-items:center;gap:4px;}
+  .saved-tag.show{display:inline-flex;}
+
+  /* ---------- Documento A4 ---------- */
+  .page-wrap{display:flex;justify-content:center;}
+  .page{width:210mm;min-height:297mm;background:var(--paper);color:#000;padding:16mm 18mm 14mm;box-shadow:0 6px 30px rgba(0,0,0,.18);font-family:Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.45;display:flex;flex-direction:column;}
+  .doc-membrete{margin-bottom:6mm;}
+  .doc-membrete img{width:100%;display:block;}
+  .membrete-text{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2.5px solid #111;padding-bottom:6px;}
+  .membrete-text .muni .l1{font-size:11pt;font-weight:800;letter-spacing:.3px;color:#111;}
+  .membrete-text .muni .l2{font-size:9.5pt;font-weight:700;color:#333;margin-top:1px;}
+  .membrete-text .gestion{font-size:7.5pt;font-weight:700;color:#444;text-align:right;letter-spacing:.5px;}
+  #docContent{flex:1;}
+  .doc-lema{text-align:center;font-size:7.5pt;font-style:italic;color:#333;margin:4px 0 8mm;line-height:1.3;}
+  .doc-title{text-align:center;font-weight:700;font-size:12pt;letter-spacing:.3px;text-decoration:underline;text-underline-offset:3px;margin-bottom:6mm;}
+  .doc-date{text-align:right;margin-bottom:6mm;}
+  .meta{margin-bottom:4mm;}
+  .meta-row{display:grid;grid-template-columns:82px 10px 1fr;column-gap:4px;margin-bottom:2.4mm;}
+  .meta-row .c{font-weight:700;}
+  .meta-row .v b{font-weight:700;}
+  .meta-row .v .sub{display:block;}
+  .divider{border:none;border-top:1px dashed #555;margin:4mm 0 5mm;}
+  .doc-recipient{margin-bottom:5mm;line-height:1.45;}
+  .doc-recipient .pres{margin-top:3mm;font-weight:700;}
+  .doc-greet{margin-bottom:4mm;}
+  .lead{text-align:justify;margin:0 0 4mm;}
+  ol.body{margin:0;padding:0;list-style:none;counter-reset:item;}
+  ol.body > li{display:grid;grid-template-columns:8mm 1fr;gap:2mm;margin-bottom:4mm;text-align:justify;}
+  ol.body > li::before{counter-increment:item;content:counter(item) ".";font-weight:700;text-align:right;}
+  .para{text-align:justify;text-indent:8mm;margin:0 0 3.5mm;}
+  .doc-section{font-weight:700;margin:5mm 0 2.5mm;}
+  .doc-center{text-align:center;font-weight:700;margin:5mm 0;letter-spacing:.3px;}
+  .art{text-align:justify;margin:0 0 3.5mm;}
+  .art b{font-weight:700;}
+  strong{font-weight:700;} em{font-style:italic;}
+  .closing{text-align:justify;margin:5mm 0 0;}
+  .firma{margin-top:18mm;text-align:center;}
+  .firma .line{width:72mm;border-top:1px solid #000;margin:0 auto 2px;}
+  .firma .nm{font-weight:700;font-size:10.5pt;}
+  .firma .cg{font-size:9.5pt;}
+  .doc-footer{margin-top:8mm;padding-top:5mm;border-top:1px solid #ccc;font-size:7pt;color:#555;display:flex;justify-content:space-between;gap:8px;line-height:1.4;}
+  ul.adj{margin:3mm 0;padding-left:8mm;}
+  ul.adj li{margin-bottom:1.5mm;text-align:justify;}
+  .cc{font-style:italic;margin-top:7mm;font-size:9.5pt;}
+  .doc-slogan{margin-top:8mm;padding-top:4mm;border-top:1px solid #ccc;text-align:center;font-style:italic;font-size:8.5pt;color:#444;}
+
+  @media print{
+    .topbar,.form-pane{display:none !important;}
+    .layout{display:block;}
+    .preview-pane{padding:0;background:#fff;background-image:none;overflow:visible;}
+    .page-wrap{display:block;}
+    .page{width:auto;min-height:auto;box-shadow:none;margin:0;padding:14mm 16mm;}
+    @page{size:A4;margin:0;}
+  }
+  @media(max-width:900px){
+    .layout{grid-template-columns:1fr;}
+    .form-pane{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line);}
+    .doctype{grid-template-columns:repeat(3,1fr);}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Generador de Documentos<small>MPSR · Juliaca</small></h1>
+  <span class="spacer"></span>
+  <button class="btn btn-ghost" id="btnLimpiar" title="Borra los datos de este documento, conserva los de oficina">Nuevo</button>
+  <button class="btn btn-print" id="btnPrint">🖨️ Imprimir</button>
+  <button class="btn btn-pdf" id="btnPdf">⬇️ Descargar PDF</button>
+</div>
+
+<div class="layout">
+  <div class="form-pane">
+
+    <div class="doctype" id="doctype">
+      <button class="dt active" data-type="informe"><span class="ic">📋</span>Informe</button>
+      <button class="dt" data-type="oficio"><span class="ic">✉️</span>Oficio</button>
+      <button class="dt" data-type="carta"><span class="ic">📝</span>Carta</button>
+      <button class="dt" data-type="memo"><span class="ic">📌</span>Memo</button>
+      <button class="dt" data-type="decreto"><span class="ic">⚖️</span>Decreto</button>
+    </div>
+
+    <!-- Membrete -->
+    <div class="group">
+      <div class="glabel">Membrete</div>
+      <label class="filebox" id="membreteBox">
+        <span id="membreteLabel">📎 Subir imagen del membrete oficial (opcional)</span>
+        <input type="file" id="membrete" accept="image/*">
+      </label>
+      <div class="hint">Si subes la cabecera oficial escaneada saldrá idéntica; si no, se usa un encabezado de texto.</div>
+      <div class="mini-actions" id="membreteActions" style="display:none;">
+        <button class="btn-mini danger" id="quitarMembrete">Quitar imagen</button>
+      </div>
+    </div>
+
+    <!-- Aquí se generan los campos dinámicos -->
+    <div id="formFields"></div>
+
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px;">
+      <button class="btn-mini" id="guardarDefault">💾 Guardar datos de oficina</button>
+      <span class="saved-tag" id="savedTag">✓ Guardado</span>
+    </div>
+    <div class="hint" style="margin-top:8px;">Los datos de oficina (firmante, lema, cargos) se recuerdan en este navegador.</div>
+  </div>
+
+  <div class="preview-pane">
+    <div class="page-wrap">
+      <div class="page" id="page">
+        <div class="doc-membrete" id="docMembrete">
+          <div class="membrete-text" id="membreteTextDefault">
+            <div class="muni">
+              <div class="l1">MUNICIPALIDAD PROVINCIAL DE SAN ROMÁN-JULIACA</div>
+              <div class="l2" id="membreteDep">GERENCIA DE DESARROLLO URBANO Y TERRITORIAL</div>
+            </div>
+            <div class="gestion">GESTIÓN 2023 - 2026</div>
+          </div>
+        </div>
+        <div id="docContent"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const esc = s => (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  const nl  = s => esc(s).replace(/\n/g,"<br>");
+  const splitParas = t => (t||"").split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
+
+  const TYPES = ["informe","oficio","carta","memo","decreto"];
+  const TYPE_LABEL = {informe:"INFORME",oficio:"OFICIO",carta:"CARTA",memo:"MEMORÁNDUM",decreto:"DECRETO"};
+  const ORD = ["PRIMERO","SEGUNDO","TERCERO","CUARTO","QUINTO","SEXTO","SÉPTIMO","OCTAVO","NOVENO","DÉCIMO",
+               "DÉCIMO PRIMERO","DÉCIMO SEGUNDO","DÉCIMO TERCERO","DÉCIMO CUARTO","DÉCIMO QUINTO",
+               "DÉCIMO SEXTO","DÉCIMO SÉPTIMO","DÉCIMO OCTAVO","DÉCIMO NOVENO","VIGÉSIMO"];
+
+  const ABANDONO = ["sexo","nombreAdmin","rut","calle","manzana","lote","urb","nNotif","fechaNotif","fechaRecep"];
+
+  // ---- Definición de campos (un solo formulario, se muestra/oculta por tipo) ----
+  const FIELDS = [
+    {g:"Cabecera (membrete de texto)", id:"dependencia", t:"text", types:TYPES, label:"Dependencia que emite", ph:"GERENCIA DE DESARROLLO URBANO Y TERRITORIAL",
+      hint:"Aparece bajo el nombre de la municipalidad. Se oculta si subes un membrete en imagen."},
+
+    {g:"Numeración y fecha", id:"nDoc", t:"text", types:TYPES, label:"N° de documento", ph:"1067-2026-MPSR-J/GDUyT/SGDU"},
+    {g:"Numeración y fecha", id:"ciudad", t:"text", types:TYPES, label:"Ciudad / lugar", ph:"Juliaca", half:true},
+    {g:"Numeración y fecha", id:"fecha", t:"text", types:TYPES, label:"Fecha", ph:"17 de junio del 2026", half:true},
+    {g:"Numeración y fecha", id:"lema", t:"textarea", types:TYPES, label:"Lema del año (cabecera)", rows:2},
+
+    {g:"Destinatario", id:"aNombre", t:"text", types:["informe","memo"], label:"Destinatario (A / PARA): nombre y grado", ph:"Abg. Richard Hernán Vilavila Apaza"},
+    {g:"Destinatario", id:"aCargo", t:"text", types:["informe","memo"], label:"Destinatario: cargo", ph:"SUB GERENTE DE FISCALIZACIÓN URBANA"},
+    {g:"Destinatario", id:"destNombre", t:"text", types:["oficio","carta"], label:"Señor(a): nombre", ph:"Sr. Juan Pérez Quispe"},
+    {g:"Destinatario", id:"destCargo", t:"text", types:["oficio","carta"], label:"Cargo", ph:"Gerente General"},
+    {g:"Destinatario", id:"destInstitucion", t:"text", types:["oficio"], label:"Institución / entidad", ph:"Empresa SEDA Juliaca S.A."},
+    {g:"Destinatario", id:"destCiudad", t:"text", types:["oficio","carta"], label:"Ciudad del destinatario", ph:"Juliaca"},
+
+    {g:"Asunto y referencia", id:"asunto", t:"textarea", types:["informe","memo","oficio","carta"], label:"Asunto", rows:2, ph:"..."},
+    {g:"Asunto y referencia", id:"refA", t:"text", types:["informe","memo","oficio"], label:"Referencia (a)", ph:"INFORME N° 065 – ..."},
+    {g:"Asunto y referencia", id:"refB", t:"text", types:["informe"], label:"Referencia (b)", ph:"EXPEDIENTE RUT N° ..."},
+
+    {g:"Contenido del informe", id:"informeModo", t:"select", types:["informe"], label:"Tipo de informe",
+      options:[{v:"abandono",l:"Plantilla: Abandono de trámite"},{v:"libre",l:"Texto libre (párrafos numerados)"}]},
+    {g:"Contenido del informe", id:"sexo", t:"seg", types:["informe"], label:"Sexo del administrado",
+      options:[{v:"F",l:"Femenino · administrada"},{v:"M",l:"Masculino · administrado"}]},
+    {g:"Contenido del informe", id:"nombreAdmin", t:"text", types:["informe"], label:"Administrado: nombre completo", ph:"QUISPE LOPEZ ANTONIA"},
+    {g:"Contenido del informe", id:"rut", t:"text", types:["informe"], label:"N° Expediente RUT", ph:"39505-2025"},
+    {g:"Contenido del informe", id:"calle", t:"text", types:["informe"], label:"Calle / Jr. / Av.", ph:"NAZCA"},
+    {g:"Contenido del informe", id:"manzana", t:"text", types:["informe"], label:"Mz.", ph:"K-4", third:true},
+    {g:"Contenido del informe", id:"lote", t:"text", types:["informe"], label:"Lote N°", ph:"14", third:true},
+    {g:"Contenido del informe", id:"urb", t:"text", types:["informe"], label:"Urbanización", ph:"N. Cáceres V.", third:true},
+    {g:"Contenido del informe", id:"nNotif", t:"text", types:["informe"], label:"N° de Notificación", ph:"1650-2025-..."},
+    {g:"Contenido del informe", id:"fechaNotif", t:"text", types:["informe"], label:"Fecha de notificación", ph:"15 de diciembre del 2025", half:true},
+    {g:"Contenido del informe", id:"fechaRecep", t:"text", types:["informe"], label:"Fecha de recepción", ph:"31 DE ENERO DEL 2026", half:true},
+
+    {g:"Cuerpo", id:"cuerpo", t:"textarea", types:["memo","oficio","carta"], label:"Cuerpo del documento", rows:7,
+      hint:"Separa cada párrafo con una línea en blanco."},
+
+    {g:"Memorándum", id:"memoAdjuntos", t:"textarea", types:["memo"], label:"Adjuntos (uno por línea)", rows:2,
+      hint:"Cada línea sale como viñeta. Ej.: Se adjunta Resolución Gerencial N° 838..., a folios 03."},
+    {g:"Memorándum", id:"memoCC", t:"text", types:["memo"], label:"Con copia (C.c.//)", ph:"Arch. C."},
+    {g:"Memorándum", id:"slogan", t:"text", types:["memo"], label:"Lema de pie de página", ph:"Juliaca Capital de la Integración Andina"},
+
+    {g:"Decreto", id:"decAutoridad", t:"text", types:["decreto"], label:"Autoridad", ph:"EL ALCALDE DE LA MUNICIPALIDAD PROVINCIAL DE SAN ROMÁN"},
+    {g:"Decreto", id:"decVisto", t:"textarea", types:["decreto"], label:"VISTO", rows:3, hint:"Antecedentes que se tienen a la vista."},
+    {g:"Decreto", id:"decConsiderando", t:"textarea", types:["decreto"], label:"CONSIDERANDO", rows:6, hint:"Un considerando por bloque (línea en blanco). Se antepone «Que,»."},
+    {g:"Decreto", id:"decFacultades", t:"textarea", types:["decreto"], label:"Cláusula de facultades", rows:2},
+    {g:"Decreto", id:"decArticulos", t:"textarea", types:["decreto"], label:"Artículos (SE DECRETA)", rows:6, hint:"Un artículo por bloque. Se numeran PRIMERO, SEGUNDO, ..."},
+
+    {g:"Firmante", id:"firmaNombre", t:"text", types:TYPES, label:"Firmante: nombre y grado", ph:"ARQ. ..."},
+    {g:"Firmante", id:"firmaCargo", t:"text", types:TYPES, label:"Firmante: cargo", ph:"(e) SUBGERENTE DE..."},
+  ];
+
+  const LEMA_DEF =
+    '"Año de la Esperanza y el Fortalecimiento de la Democracia"';
+
+  const DEFAULTS = {
+    dependencia:"GERENCIA DE DESARROLLO URBANO Y TERRITORIAL",
+    nDoc:"1067-2026-MPSR-J/GDUyT/SGDU", ciudad:"Juliaca", fecha:"17 de junio del 2026", lema:LEMA_DEF,
+    aNombre:"ARQ. MIRIAN N. RODRÍGUEZ PINEDA DE DEL CARPIO", aCargo:"GERENTE DE DESARROLLO URBANO Y TERRITORIAL",
+    destNombre:"", destCargo:"", destInstitucion:"", destCiudad:"Juliaca",
+    asunto:"ABANDONO – CONSTANCIA DE POSESION PARA SERVICIOS BASICOS",
+    refA:"INFORME N° 065 – 2026-MPSR-J/GDUyT/SGDU/DECA/LAECH.",
+    refB:"EXPEDIENTE ADMINISTRATIVO RUT N° 39505-2025.",
+    informeModo:"abandono", sexo:"F", nombreAdmin:"QUISPE LOPEZ ANTONIA", rut:"39505-2025",
+    calle:"NAZCA", manzana:"K-4", lote:"14", urb:"Néstor Cáceres Velásquez",
+    nNotif:"1650-2025-MPSR-J/GDUyT/SGDU", fechaNotif:"15 de diciembre del 2025", fechaRecep:"31 DE ENERO DEL 2026",
+    cuerpo:"",
+    memoAdjuntos:"", memoCC:"Arch. C.", slogan:"Juliaca Capital de la Integración Andina",
+    decAutoridad:"EL ALCALDE DE LA MUNICIPALIDAD PROVINCIAL DE SAN ROMÁN",
+    decVisto:"", decConsiderando:"",
+    decFacultades:"En uso de las facultades conferidas por la Ley Orgánica de Municipalidades N° 27972;",
+    decArticulos:"",
+    firmaNombre:"ARQ. MIRIAN N. RODRÍGUEZ PINEDA DE DEL CARPIO", firmaCargo:"(e) SUBGERENTE DE DESARROLLO URBANO",
+  };
+
+  // Campos que se borran con "Nuevo" (los específicos del trámite)
+  const CASE = ["nDoc","fecha","destNombre","destCargo","destInstitucion","asunto","refA","refB",
+                "nombreAdmin","rut","calle","manzana","lote","urb","nNotif","fechaNotif","fechaRecep",
+                "cuerpo","memoAdjuntos","decVisto","decConsiderando","decArticulos"];
+
+  let currentType = "informe";
+  let membreteData = null;
+
+  // ---------- Construir el formulario ----------
+  function buildForm(){
+    const cont = $("formFields");
+    cont.innerHTML = "";
+    let lastG = null, gWrap = null;
+    FIELDS.forEach(f=>{
+      if(f.g !== lastG){
+        gWrap = document.createElement("div");
+        gWrap.className = "group"; gWrap.dataset.group = f.g;
+        const lab = document.createElement("div");
+        lab.className="glabel"; lab.textContent=f.g;
+        gWrap.appendChild(lab);
+        cont.appendChild(gWrap); lastG=f.g;
+      }
+      gWrap.appendChild(makeField(f));
+    });
+  }
+
+  function makeField(f){
+    const w = document.createElement("div");
+    w.className = "field" + (f.half?" half":"") + (f.third?" third":"");
+    w.dataset.field = f.id;
+    if(f.half) w.style.cssText="display:inline-block;width:calc(50% - 5px);vertical-align:top;";
+    if(f.third) w.style.cssText="display:inline-block;width:calc(33.33% - 7px);vertical-align:top;";
+    const lab = document.createElement("label");
+    lab.textContent = f.label; lab.setAttribute("for", f.id);
+    w.appendChild(lab);
+
+    if(f.t==="textarea"){
+      const ta=document.createElement("textarea"); ta.id=f.id; ta.rows=f.rows||3; if(f.ph) ta.placeholder=f.ph;
+      w.appendChild(ta);
+    } else if(f.t==="select"){
+      const s=document.createElement("select"); s.id=f.id;
+      f.options.forEach(o=>{const op=document.createElement("option");op.value=o.v;op.textContent=o.l;s.appendChild(op);});
+      w.appendChild(s);
+    } else if(f.t==="seg"){
+      const box=document.createElement("div"); box.className="seg";
+      f.options.forEach((o,i)=>{
+        const inp=document.createElement("input"); inp.type="radio"; inp.name=f.id; inp.value=o.v; inp.id=f.id+"_"+o.v;
+        const l=document.createElement("label"); l.setAttribute("for",f.id+"_"+o.v); l.textContent=o.l;
+        box.appendChild(inp); box.appendChild(l);
+      });
+      box.dataset.seg=f.id;
+      w.appendChild(box);
+    } else {
+      const inp=document.createElement("input"); inp.type="text"; inp.id=f.id; if(f.ph) inp.placeholder=f.ph;
+      w.appendChild(inp);
+    }
+    if(f.hint){const h=document.createElement("div");h.className="hint";h.textContent=f.hint;w.appendChild(h);}
+    return w;
+  }
+
+  function getVal(id){
+    const f = FIELDS.find(x=>x.id===id);
+    if(f && f.t==="seg"){ const c=document.querySelector('input[name="'+id+'"]:checked'); return c?c.value:""; }
+    const el=$(id); return el?el.value.trim():"";
+  }
+  function setVal(id,val){
+    const f = FIELDS.find(x=>x.id===id);
+    if(f && f.t==="seg"){ const r=$(id+"_"+val); if(r) r.checked=true; return; }
+    const el=$(id); if(el) el.value = val;
+  }
+  function readAll(){ const o={}; FIELDS.forEach(f=>o[f.id]=getVal(f.id)); return o; }
+
+  // ---------- Visibilidad por tipo ----------
+  function fieldVisible(f){
+    const t=currentType;
+    if(f.id==="cuerpo"){
+      if(t==="informe") return getVal("informeModo")==="libre";
+      return ["memo","oficio","carta"].includes(t);
+    }
+    if(ABANDONO.includes(f.id)){
+      return t==="informe" && getVal("informeModo")==="abandono";
+    }
+    return f.types.includes(t);
+  }
+  function applyVisibility(){
+    FIELDS.forEach(f=>{
+      const w=document.querySelector('[data-field="'+f.id+'"]');
+      if(w) w.classList.toggle("hidden", !fieldVisible(f));
+    });
+    document.querySelectorAll(".group[data-group]").forEach(g=>{
+      const any=[...g.querySelectorAll(".field")].some(el=>!el.classList.contains("hidden"));
+      g.classList.toggle("hidden", !any);
+    });
+  }
+
+  // ---------- Render del documento ----------
+  function lema(v){ return v.lema? '<div class="doc-lema">'+nl(v.lema)+'</div>' : ''; }
+  function title(t){ return '<div class="doc-title">'+esc(t)+'</div>'; }
+  function dateRight(v){ return '<div class="doc-date">'+esc(v.ciudad)+', '+esc(v.fecha)+'</div>'; }
+  function metaRow(k,inner,boldK){ const kk=boldK?'<b>'+esc(k)+'</b>':esc(k); return '<div class="meta-row"><span class="k">'+kk+'</span><span class="c">:</span><span class="v">'+inner+'</span></div>'; }
+  function firma(v){ return '<div class="firma"><div class="line"></div><div class="nm">'+esc(v.firmaNombre)+'</div><div class="cg">'+esc(v.firmaCargo)+'</div></div>'; }
+  function numbered(t){ const p=splitParas(t); return p.length? '<ol class="body">'+p.map(x=>'<li>'+nl(x)+'</li>').join('')+'</ol>' : ''; }
+  function flowing(t){ return splitParas(t).map(x=>'<p class="para">'+nl(x)+'</p>').join(''); }
+  function splitLines(t){ return (t||"").split(/\n+/).map(s=>s.trim()).filter(Boolean); }
+  function footerContacts(){ return '<div class="doc-footer"><span>Jr. Jauregui N° 321 Centro Cívico · Central Telefónica (051) 321202</span><span>www.gob.pe/munisanroman · mpsrj@munisanroman.gob.pe</span></div>'; }
+  function footerSlogan(t){ return t? '<div class="doc-slogan">&ldquo;'+esc(t)+'&rdquo;</div>' : ''; }
+
+  function recipient(v,withInst){
+    let r='<div class="doc-recipient">Señor(a):';
+    if(v.destNombre) r+='<br><b>'+esc(v.destNombre)+'</b>';
+    if(v.destCargo)  r+='<br>'+esc(v.destCargo);
+    if(withInst && v.destInstitucion) r+='<br>'+esc(v.destInstitucion);
+    if(v.destCiudad) r+='<br>'+esc(v.destCiudad);
+    r+='<div class="pres">Presente.-</div></div>';
+    return r;
+  }
+
+  function renderInforme(v){
+    let m='<div class="meta">';
+    m+=metaRow("A",'<b>'+esc(v.aNombre)+'</b><span class="sub">'+esc(v.aCargo)+'</span>');
+    m+=metaRow("DE",'<b>'+esc(v.firmaNombre)+'</b><span class="sub">'+esc(v.firmaCargo)+'</span>');
+    m+=metaRow("Asunto",'<b>'+esc(v.asunto)+'</b>');
+    let ref=''; if(v.refA) ref+='<span class="sub">(a) '+esc(v.refA)+'</span>'; if(v.refB) ref+='<span class="sub">(b) '+esc(v.refB)+'</span>';
+    if(ref) m+=metaRow("Referencia",ref);
+    m+=metaRow("Fecha",esc(v.fecha));
+    m+='</div><hr class="divider">';
+
+    const lead='<p class="lead">Por medio del presente es grato dirigirme a su despacho y saludarlo muy cordialmente, con la finalidad de poner en conocimiento, lo siguiente:</p>';
+
+    let body;
+    if(v.informeModo==="abandono"){
+      const F=v.sexo==="F"; const adm=F?"administrada":"administrado", La=F?"La":"El",
+        ala=F?"a la administrada":"al administrado", lael=F?"la administrada":"el administrado", dela=F?"de la administrada":"del administrado";
+      const p1='<strong>'+La+' '+adm+', '+esc(v.nombreAdmin)+'</strong> mediante el EXPEDIENTE ADMINISTRATIVO RUT N° <strong>'+esc(v.rut)+'</strong>; solicita la atención al trámite administrativo de CONSTANCIA DE POSESIÓN PARA SERVICIOS BÁSICOS, del inmueble ubicado en la Calle <strong>'+esc(v.calle)+'</strong>, Mz. <strong>"'+esc(v.manzana)+'"</strong>, Lote N° <strong>'+esc(v.lote)+'</strong> de la Urbanización <strong>'+esc(v.urb)+'</strong> de esta ciudad de '+esc(v.ciudad)+'.';
+      const p2='Se cuenta con la <strong>NOTIFICACIÓN N° '+esc(v.nNotif)+'</strong>. De fecha '+esc(v.fechaNotif)+'. En el que se le comunica que tiene observaciones pendientes por subsanar, donde la misma es <strong>RECEPCIONADA EN FECHA: '+esc(v.fechaRecep)+'</strong>.';
+      const p3='De acuerdo a los antecedentes citados; el expediente presenta observaciones; los cuales fueron notificados '+ala+' pertinentemente. Sin embargo, '+lael+' no ha subsanado las observaciones mencionadas; imposibilitando la continuidad del trámite administrativo.';
+      const p4='De acuerdo con la normativa, Según Ley Nro. 27444, <strong>LEY DEL PROCEDIMIENTO ADMINISTRATIVO GENERAL</strong>, Artículo 191.- Abandono en los procedimientos iniciados a solicitud del administrado <em>"En los procedimientos iniciados a solicitud de parte, cuando el administrado incumpla algún trámite que le hubiera sido requerido que produzca su paralización por treinta días, la autoridad de oficio o a solicitud del administrado declarará el abandono del procedimiento. Dicha resolución deberá ser notificada y contra ella procederán los recursos administrativos pertinentes"</em>, al respecto cabe redundar que no se cuenta con ninguna respuesta ni seguimiento por parte '+dela+' hasta la actualidad.';
+      body='<ol class="body"><li>'+p1+'</li><li>'+p2+'</li><li>'+p3+'</li><li>'+p4+'</li></ol>';
+    } else {
+      body=numbered(v.cuerpo);
+    }
+    const close='<p class="closing">Es todo cuanto puedo informar a Usted, para los fines que estime pertinentes.</p><p class="closing" style="margin-top:6mm;">Atentamente,</p>';
+    return lema(v)+title("INFORME N° "+v.nDoc)+m+lead+body+close+firma(v)+footerContacts();
+  }
+
+  function renderMemo(v){
+    let m='<div class="meta">';
+    m+=metaRow("DE",'<b>'+esc(v.firmaNombre)+'</b><span class="sub">'+esc(v.firmaCargo)+'</span>',true);
+    m+=metaRow("PARA",'<b>'+esc(v.aNombre)+'</b><span class="sub">'+esc(v.aCargo)+'</span>',true);
+    m+=metaRow("ASUNTO",'<b>'+esc(v.asunto)+'</b>',true);
+    m+=metaRow("FECHA", esc(v.ciudad)+', '+esc(v.fecha),true);
+    m+='</div>';
+
+    let body=flowing(v.cuerpo);
+    const adj=splitLines(v.memoAdjuntos);
+    if(adj.length){ body+='<ul class="adj">'+adj.map(a=>'<li>'+nl(a)+'</li>').join('')+'</ul>'; }
+
+    const close='<p class="closing">Sin más que decir, me despido de usted.</p>'+
+                '<p class="closing" style="margin-top:5mm;">Atentamente,</p>';
+    const cc = v.memoCC? '<p class="cc">C.c.// '+esc(v.memoCC)+'</p>' : '';
+    return lema(v)+title("MEMORÁNDUM N° "+v.nDoc)+m+body+close+firma(v)+cc+footerSlogan(v.slogan);
+  }
+
+  function renderOficio(v){
+    let head=dateRight(v)+title("OFICIO N° "+v.nDoc)+recipient(v,true);
+    let m='<div class="meta">';
+    if(v.asunto) m+=metaRow("Asunto",'<b>'+esc(v.asunto)+'</b>');
+    if(v.refA)   m+=metaRow("Referencia",'(a) '+esc(v.refA));
+    m+='</div>';
+    const greet='<p class="doc-greet">De mi consideración:</p>';
+    const close='<p class="closing">Hago propicia la oportunidad para expresarle los sentimientos de mi especial consideración y estima personal.</p><p class="closing" style="margin-top:6mm;">Atentamente,</p>';
+    return lema(v)+head+m+greet+flowing(v.cuerpo)+close+firma(v)+footerContacts();
+  }
+
+  function renderCarta(v){
+    let head=dateRight(v)+title("CARTA N° "+v.nDoc)+recipient(v,false);
+    let m=''; if(v.asunto) m='<div class="meta">'+metaRow("Asunto",'<b>'+esc(v.asunto)+'</b>')+'</div>';
+    const greet='<p class="doc-greet">De mi consideración:</p>';
+    const close='<p class="closing">Sin otro particular, es propicia la ocasión para expresarle los sentimientos de mi consideración y estima personal.</p><p class="closing" style="margin-top:6mm;">Atentamente,</p>';
+    return lema(v)+head+m+greet+flowing(v.cuerpo)+close+firma(v)+footerContacts();
+  }
+
+  function renderDecreto(v){
+    let h=dateRight(v)+title("DECRETO DE ALCALDÍA N° "+v.nDoc);
+    h+='<p class="doc-section">'+esc(v.decAutoridad)+'</p>';
+    let body='';
+    if(v.decVisto){ body+='<p class="doc-section">VISTO:</p>'+flowing(v.decVisto); }
+    const cons=splitParas(v.decConsiderando);
+    if(cons.length){
+      body+='<p class="doc-section">CONSIDERANDO:</p>';
+      body+=cons.map(c=>{ const tx=nl(c); return '<p class="para">Que, '+tx+'</p>'; }).join('');
+    }
+    if(v.decFacultades) body+='<p class="para">'+nl(v.decFacultades)+'</p>';
+    const arts=splitParas(v.decArticulos);
+    if(arts.length){
+      body+='<p class="doc-center">SE DECRETA:</p>';
+      body+=arts.map((a,i)=>{ const ord=ORD[i]||(i+1)+"°"; return '<p class="art"><b>ARTÍCULO '+ord+'.-</b> '+nl(a)+'</p>'; }).join('');
+    }
+    body+='<p class="doc-center">REGÍSTRESE, COMUNÍQUESE Y CÚMPLASE.</p>';
+    return lema(v)+h+body+firma(v)+footerContacts();
+  }
+
+  const RENDERERS={informe:renderInforme,oficio:renderOficio,carta:renderCarta,memo:renderMemo,decreto:renderDecreto};
+
+  function render(){
+    const v=readAll();
+    $("docContent").innerHTML = (RENDERERS[currentType]||renderInforme)(v);
+    const dep=$("membreteDep"); if(dep && !membreteData) dep.textContent = v.dependencia;
+  }
+
+  // ---------- Membrete ----------
+  function showMembrete(){
+    const cont=$("docMembrete"), def=$("membreteTextDefault");
+    const old=$("membreteImg"); if(old) old.remove();
+    if(membreteData){
+      def.style.display="none";
+      const img=document.createElement("img"); img.id="membreteImg"; img.src=membreteData; cont.appendChild(img);
+      $("membreteBox").classList.add("has-img");
+      $("membreteLabel").textContent="✓ Membrete cargado — clic para cambiar";
+      $("membreteActions").style.display="flex";
+    }else{
+      def.style.display="flex";
+      $("membreteBox").classList.remove("has-img");
+      $("membreteLabel").textContent="📎 Subir imagen del membrete oficial (opcional)";
+      $("membreteActions").style.display="none";
+    }
+  }
+  $("membrete").addEventListener("change",e=>{
+    const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=ev=>{ membreteData=ev.target.result; showMembrete(); try{localStorage.setItem("mpsr_membrete",membreteData);}catch(_){} };
+    r.readAsDataURL(f);
+  });
+  $("quitarMembrete").addEventListener("click",e=>{
+    e.preventDefault(); membreteData=null; $("membrete").value=""; showMembrete();
+    try{localStorage.removeItem("mpsr_membrete");}catch(_){}
+  });
+
+  // ---------- Persistencia ----------
+  function saveAll(){ try{ localStorage.setItem("mpsr_doc", JSON.stringify({type:currentType, vals:readAll()})); }catch(_){}}
+  function loadAll(){
+    try{
+      const raw=localStorage.getItem("mpsr_doc");
+      if(raw){ const d=JSON.parse(raw); if(d.vals){ Object.keys(d.vals).forEach(k=>{ if(DEFAULTS.hasOwnProperty(k)) DEFAULTS[k]=d.vals[k]; }); } if(d.type&&TYPES.includes(d.type)) currentType=d.type; }
+    }catch(_){}
+  }
+
+  $("guardarDefault").addEventListener("click",()=>{
+    saveAll();
+    const t=$("savedTag"); t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),1700);
+  });
+
+  $("btnLimpiar").addEventListener("click",()=>{
+    if(!confirm("¿Borrar el contenido de este documento? Se conservan los datos de oficina.")) return;
+    CASE.forEach(id=>setVal(id,""));
+    applyVisibility(); render(); saveAll();
+  });
+
+  // ---------- Selector de tipo ----------
+  $("doctype").addEventListener("click",e=>{
+    const b=e.target.closest(".dt"); if(!b) return;
+    currentType=b.dataset.type;
+    document.querySelectorAll(".dt").forEach(x=>x.classList.toggle("active",x===b));
+    applyVisibility(); render(); saveAll();
+  });
+
+  // ---------- Imprimir / PDF ----------
+  $("btnPrint").addEventListener("click",()=>window.print());
+  $("btnPdf").addEventListener("click",()=>{
+    const fname=TYPE_LABEL[currentType]+"_"+(getVal("nDoc")||"sin-numero").replace(/[^\w.-]+/g,"_")+".pdf";
+    if(typeof html2pdf==="undefined"){
+      alert("No se pudo cargar el generador de PDF (¿sin internet?).\nUsa Imprimir y elige \"Guardar como PDF\".");
+      window.print(); return;
+    }
+    html2pdf().set({
+      margin:0, filename:fname, image:{type:"jpeg",quality:0.98},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+      jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}, pagebreak:{mode:["css","legacy"]}
+    }).from($("page")).save();
+  });
+
+  // ---------- Init ----------
+  loadAll();
+  buildForm();
+  FIELDS.forEach(f=>setVal(f.id, DEFAULTS[f.id]!=null?DEFAULTS[f.id]:""));
+  document.querySelectorAll(".dt").forEach(x=>x.classList.toggle("active",x.dataset.type===currentType));
+  try{ const m=localStorage.getItem("mpsr_membrete"); if(m) membreteData=m; }catch(_){}
+  showMembrete();
+  applyVisibility();
+  render();
+
+  // Reaccionar a cualquier cambio
+  $("formFields").addEventListener("input", e=>{
+    if(e.target.id==="informeModo") applyVisibility();
+    render(); saveAll();
+  });
+  $("formFields").addEventListener("change", e=>{
+    if(e.target.name==="sexo" || e.target.id==="informeModo") applyVisibility();
+    render(); saveAll();
+  });
+})();
+</script>
+</body>
+</html>
